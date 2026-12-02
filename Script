@@ -1,0 +1,156 @@
+// Gravity of Words: first draft
+// Big words sit still like stars. Small words orbit them like planets.
+
+// --- word lists ---
+const BIG   = ["mother", "home", "ocean", "grief", "love", "time"];
+const SMALL = ["kitchen", "voice", "sorry", "salt", "rain", "window", "keys", "dust",
+               "hands", "letter", "again", "blue", "smoke", "wait", "yes", "no"];
+
+// --- settings ---
+const G = 2;           // gravity strength
+const SOFT = 300;      // keeps things from exploding at very close range
+const MAX_SPEED = 10;  // speed limit so words don't fly off forever
+
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+let W, H;
+let stars = [];    // big words: never move
+let planets = [];  // small words: orbit the stars
+
+function resize() {
+  W = canvas.width = innerWidth;
+  H = canvas.height = innerHeight;
+}
+addEventListener("resize", resize);
+
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+// the star that pulls hardest on a point
+function strongestStar(x, y) {
+  let best = null, bestPull = 0;
+  for (const s of stars) {
+    const pull = s.mass / ((s.x - x) ** 2 + (s.y - y) ** 2 + SOFT);
+    if (pull > bestPull) { bestPull = pull; best = s; }
+  }
+  return best;
+}
+
+// add a small word already moving in a circle around its nearest star
+function addPlanet(x, y, word) {
+  const s = strongestStar(x, y);
+  const dx = x - s.x, dy = y - s.y;
+  const r = Math.hypot(dx, dy) || 1;
+  const speed = Math.sqrt(G * s.mass * r / (r * r + SOFT));
+  const dir = Math.random() < 0.5 ? 1 : -1;   // clockwise or counter-clockwise
+  planets.push({ word, x, y, vx: (-dy / r) * speed * dir, vy: (dx / r) * speed * dir });
+  if (planets.length > 40) planets.shift();   // cap the number of words on screen
+}
+
+function restart() {
+  stars = [];
+  planets = [];
+
+  // 3 random big words spread around the middle
+  const names = [...BIG].sort(() => Math.random() - 0.5).slice(0, 3);
+  const R = Math.min(W, H) * 0.28;
+  const turn = Math.random() * Math.PI * 2;
+  names.forEach((word, i) => {
+    const a = turn + i * (Math.PI * 2 / 3);
+    stars.push({ word, mass: 50, x: W / 2 + Math.cos(a) * R * 1.3, y: H / 2 + Math.sin(a) * R });
+  });
+
+  // 10 small words dropped near random stars
+  for (let i = 0; i < 10; i++) {
+    const s = pick(stars);
+    const a = Math.random() * Math.PI * 2;
+    const r = 60 + Math.random() * 120;
+    addPlanet(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, pick(SMALL));
+  }
+}
+
+// --- physics: small words are pulled by big words only ---
+function update() {
+  for (const p of planets) {
+    if (p === dragging) continue;
+    for (const s of stars) {
+      const dx = s.x - p.x, dy = s.y - p.y;
+      const d2 = dx * dx + dy * dy + SOFT;
+      const d = Math.sqrt(d2);
+      const force = G * s.mass / d2;
+      p.vx += (dx / d) * force;
+      p.vy += (dy / d) * force;
+    }
+    const sp = Math.hypot(p.vx, p.vy);
+    if (sp > MAX_SPEED) { p.vx *= MAX_SPEED / sp; p.vy *= MAX_SPEED / sp; }
+    p.x += p.vx;
+    p.y += p.vy;
+
+    // bounce off screen edges
+    if (p.x < 0 || p.x > W) { p.vx *= -0.6; p.x = Math.max(0, Math.min(W, p.x)); }
+    if (p.y < 0 || p.y > H) { p.vy *= -0.6; p.y = Math.max(0, Math.min(H, p.y)); }
+  }
+}
+
+function draw() {
+  ctx.fillStyle = "#111";
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 32px sans-serif";
+  for (const s of stars) ctx.fillText(s.word, s.x, s.y);
+
+  ctx.fillStyle = "#aaa";
+  ctx.font = "14px sans-serif";
+  for (const p of planets) ctx.fillText(p.word, p.x, p.y);
+}
+
+// --- mouse / touch ---
+let dragging = null, last = null, down = null;
+
+function hitPlanet(x, y) {
+  for (let i = planets.length - 1; i >= 0; i--) {
+    const p = planets[i];
+    if (Math.abs(p.x - x) < 35 && Math.abs(p.y - y) < 12) return p;
+  }
+  return null;
+}
+
+canvas.addEventListener("pointerdown", e => {
+  down = { x: e.clientX, y: e.clientY };
+  dragging = hitPlanet(e.clientX, e.clientY);
+  last = { x: e.clientX, y: e.clientY };
+});
+
+canvas.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  // remember how fast you're moving it, so letting go throws it
+  dragging.vx = (e.clientX - last.x) * 0.5;
+  dragging.vy = (e.clientY - last.y) * 0.5;
+  dragging.x = e.clientX;
+  dragging.y = e.clientY;
+  last = { x: e.clientX, y: e.clientY };
+});
+
+canvas.addEventListener("pointerup", e => {
+  // a click (not a drag) on empty space adds a new word
+  if (!dragging && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) {
+    addPlanet(e.clientX, e.clientY, pick(SMALL));
+  }
+  dragging = null;
+  down = null;
+});
+
+addEventListener("keydown", e => {
+  if (e.key === "r" || e.key === "R") restart();
+});
+
+// --- run ---
+resize();
+restart();
+(function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+})();
