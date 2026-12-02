@@ -1,2 +1,16 @@
-click empty space to add a word · drag a small word to throw it · R to restart
-<!--Canvas Created for Javascript -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gravity of Words</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="c" aria-label="Gravity of Words: small words orbiting large words"></canvas>
+
+  <p id="help">click empty space to add a word · drag a small word to throw it · R to restart</p>
+
+  <script src="script.js"></script>
+</body>
+</html>
