@@ -1,26 +1,597 @@
-/* Gravity of Words: first draft styles */
+/* The Gravity of Words: styles
+   All the colors and fonts live here as variables.
+   script.js reads them, so you can restyle the canvas without touching the JavaScript. */
+
+/* ------------------------------------------------------------
+   OPTIONAL: FTY DELIRIUM for the star words
+   1. Download "FTY DELIRIUM NCV" (free for non-commercial use) from
+      https://www.fontspace.com/fty-delirium-ncv-font-f24547
+   2. Put the .ttf file in a folder called "fonts" next to this file,
+      e.g. fonts/DELIRIUM-NEON-NCV.ttf  (match the name of your file below)
+   3. Delete the comment markers (slash-star and star-slash) around the block below.
+   The stars will use it automatically; until then they use Big Shoulders Inline.
+   ------------------------------------------------------------ */
+/*
+@font-face {
+  font-family: "FTY Delirium NCV";
+  src: url("fonts/DELIRIUM-NEON-NCV.ttf") format("truetype");
+  font-display: swap;
+}
+*/
+
+:root {
+  /* deep space: near-black, with only a hint of cold color */
+  --sky-deep: #010103;
+  --sky-mid: #05060c;
+  --nebula-violet: rgba(70, 60, 120, 0.09);
+  --nebula-blue: rgba(38, 40, 46, 0.1);
+
+  /* background star dust (hue range in degrees, and how colorful: low = mostly white) */
+  --dust-hue-min: 200;
+  --dust-hue-max: 240;
+  --dust-saturation: 25%;
+
+  /* star words */
+  --star-word: #fff7e6;
+  --star-glow: #ffd27a;
+  --star-halo: rgba(255, 200, 110, 0.13);
+  /* tall, narrow and bold with a neon stripe, so stars stand out from everything else */
+  --font-star: "FTY Delirium NCV", "Big Shoulders Inline", "Big Shoulders Inline Display", "Big Shoulders Stencil", Impact, sans-serif;
+
+  /* planet words (their colors are random, these set the range) */
+  --planet-saturation: 75%;
+  --planet-lightness: 72%;
+  /* the in-game words and interface use the same family as the title */
+  --font-planet: "Big Shoulders", "Big Shoulders Display", "Big Shoulders Stencil", "Arial Narrow", sans-serif;
+  --font-ui: "Big Shoulders", "Big Shoulders Display", "Arial Narrow", sans-serif;
+
+  /* a planet you're holding: same hue, brighter and more vivid */
+  --planet-active-saturation: 100%;
+  --planet-active-lightness: 86%;
+  --planet-hover-amount: 0.35;   /* how much hovering brightens it (0 = none, 1 = as bright as holding) */
+
+  /* orbit trails: max opacity of a trail at full speed (0 = off, 1 = solid) */
+  --trail-opacity: 0.35;
+
+  /* title screen */
+  --font-title: "Big Shoulders Stencil", "Big Shoulders Stencil Display", Impact, "Arial Narrow", sans-serif;
+  --title-color: #f4f8ff;                    /* icy white */
+  --title-glow: rgba(170, 205, 255, 0.75);   /* cold starlight glow */
+  --tagline-color: #a9b3c4;
+  --accent: #ffd27a;                         /* warm gold, used sparingly */
+  --ice: #dbe8ff;                            /* the Begin button */
+  --panel-bg: rgba(6, 8, 14, 0.62);
+  --panel-border: rgba(210, 225, 255, 0.12);
+  --text-soft: #c9d0dc;
+
+  /* how long the title screen takes to fade */
+  --fade-time: 1.4s;
+}
 
 html,
 body {
   margin: 0;
   height: 100%;
-  overflow: hidden;          /* no scrollbars; the canvas fills the window */
-  background: #111;
-  color: #eee;
-  font-family: sans-serif;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-family: var(--font-ui);
+  -webkit-tap-highlight-color: transparent;   /* no grey flash when tapping on phones */
+
+  /* deep space with two very faint clouds */
+  background:
+    radial-gradient(ellipse 55% 45% at 72% 30%, var(--nebula-violet), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 22% 70%, var(--nebula-blue), transparent 70%),
+    radial-gradient(ellipse at center, var(--sky-mid), var(--sky-deep) 75%);
 }
 
 canvas {
   display: block;
-  touch-action: none;        /* lets words be dragged on phones without scrolling the page */
+  touch-action: none;   /* dragging on phones won't scroll or zoom the page */
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;   /* no "copy / save image" menu on a long press */
 }
 
-#help {
+/* the keyboard focus ring for the sky is drawn around the chosen word instead */
+canvas:focus { outline: none; }
+
+/* ------------------------------------------------------------
+   VIGNETTE: the edges of space fall into shadow
+   ------------------------------------------------------------ */
+#vignette {
   position: fixed;
-  left: 10px;
-  bottom: 10px;
+  inset: 0;
+  pointer-events: none;              /* clicks pass straight through to the sky */
+  background: radial-gradient(ellipse 75% 70% at center,
+              transparent 50%,
+              rgba(0, 0, 0, 0.45) 80%,
+              rgba(0, 0, 0, 0.78) 100%);
+}
+
+/* script.js adds these classes to the canvas */
+canvas.can-grab { cursor: grab; }      /* hovering a planet: open hand */
+canvas.grabbing { cursor: grabbing; }  /* holding a planet: closed hand */
+
+/* ------------------------------------------------------------
+   TITLE SCREEN
+   ------------------------------------------------------------ */
+#intro {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 5vh 24px 5vh;
+  box-sizing: border-box;
+  overflow-y: auto;                  /* small screens can scroll the instructions */
+  text-align: center;
+  opacity: 1;
+  transition: opacity var(--fade-time) ease;
+}
+
+/* added by script.js when Begin is pressed */
+#intro.faded {
+  opacity: 0;
+  pointer-events: none;              /* clicks go through to the sky */
+}
+
+/* --- the title: THE GRAVITY · [of on a rock] · WORDS --- */
+.title {
   margin: 0;
-  font-size: 12px;
-  color: #777;
-  pointer-events: none;      /* clicks pass through to the canvas */
+  display: flex;
+  align-items: flex-end;            /* GRAVITY and WORDS share a baseline */
+  justify-content: center;
+  flex-wrap: nowrap;                 /* always one line */
+  gap: 0.16em;
+  font-family: var(--font-title);
+  font-size: clamp(30px, 9vw, 140px);
+  line-height: 0.9;
+  text-transform: uppercase;
+}
+
+.float {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* the big, weightless, glowing words */
+.big {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--title-color);
+  text-shadow:
+    0 0 10px var(--title-glow),
+    0 0 28px var(--title-glow),
+    0 0 70px rgba(120, 160, 255, 0.35);
+}
+
+/* "THE": small, quieter, riding along on top of GRAVITY */
+.the {
+  font-weight: 600;
+  font-size: 0.3em;
+  letter-spacing: 0.5em;
+  margin: 0 0 0.25em 0.15em;
+  color: var(--tagline-color);
+  text-shadow: 0 0 12px rgba(170, 205, 255, 0.35);
+}
+
+/* weightless drifting: each word floats on its own slow, slightly different path */
+.float-a { animation: drift-a 9s ease-in-out infinite; }
+.float-b { animation: drift-b 11s ease-in-out infinite -3s; }
+
+@keyframes drift-a {
+  0%   { transform: translate(0, 0) rotate(-1.2deg); }
+  30%  { transform: translate(-5px, -10px) rotate(0.4deg); }
+  65%  { transform: translate(4px, -4px) rotate(1deg); }
+  100% { transform: translate(0, 0) rotate(-1.2deg); }
+}
+
+@keyframes drift-b {
+  0%   { transform: translate(0, 0) rotate(1deg); }
+  35%  { transform: translate(6px, 8px) rotate(-0.6deg); }
+  70%  { transform: translate(-3px, -6px) rotate(-1.2deg); }
+  100% { transform: translate(0, 0) rotate(1deg); }
+}
+
+/* "OF": carved into a small, still asteroid. No glow, no motion: solid. */
+.rock {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 0.62em;
+  height: 0.5em;
+  margin: 0 0.06em 0.18em;           /* lifted to sit level with the middle of the big letters */
+  flex-shrink: 0;
+  /* an uneven, lumpy outline */
+  border-radius: 47% 53% 42% 58% / 55% 42% 58% 45%;
+  /* craters on a grey stone surface, lit from the top left */
+  background:
+    radial-gradient(circle at 28% 68%, rgba(0, 0, 0, 0.45) 0 5%, transparent 6%),
+    radial-gradient(circle at 74% 30%, rgba(0, 0, 0, 0.4) 0 4%, transparent 5%),
+    radial-gradient(circle at 80% 74%, rgba(0, 0, 0, 0.35) 0 3%, transparent 4%),
+    radial-gradient(circle at 30% 25%, #8d8780, #5b5650 45%, #2c2a28 100%);
+  box-shadow:
+    inset -0.05em -0.06em 0.1em rgba(0, 0, 0, 0.7),   /* shadow side */
+    inset 0.03em 0.03em 0.05em rgba(255, 255, 255, 0.15), /* lit edge */
+    0 0 0.15em rgba(0, 0, 0, 0.8);
+}
+
+.rock-word {
+  font-weight: 900;
+  font-size: 0.26em;
+  letter-spacing: 0.06em;
+  color: #d6cfc4;
+  /* engraved: a dark line above and a light line below */
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.tagline {
+  margin: 0.7em 0 0;
+  font-family: var(--font-title);
+  font-weight: 500;
+  font-size: clamp(14px, 1.8vw, 21px);
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--tagline-color);
+}
+
+/* --- mouse vs. touch wording ---
+   (hover: none) and (pointer: coarse) = a phone or tablet: no hover, a finger instead of a mouse */
+.on-touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .on-touch { display: revert; }
+  .on-mouse { display: none; }
+}
+
+.inline-icon {
+  display: inline-block;
+  padding: 0 6px;
+  font-weight: 700;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px;
+}
+
+/* --- instructions panel --- */
+.intro-guide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  max-width: 920px;
+  width: 100%;
+  padding: 16px 26px 10px;
+  box-sizing: border-box;
+  text-align: left;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  backdrop-filter: blur(4px);
+}
+
+/* "How it works" is a <details> box: its heading opens and closes it */
+.intro-guide summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.intro-guide summary::-webkit-details-marker { display: none; }
+.intro-guide summary::after {
+  content: "+";
+  font-family: var(--font-title);
+  font-size: 24px;
+  line-height: 1;
+  color: var(--accent);
+}
+.intro-guide details[open] summary::after { content: "–"; }
+.intro-guide summary:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 4px; }
+
+.intro-guide h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.intro-guide ul,
+#hud ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.intro-guide li {
+  margin: 0 0 5px;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+
+/* the keyboard shortcuts row runs across both columns */
+.intro-guide .keys {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--panel-border);
+  font-size: 16px;
+  text-align: center;
+  line-height: 1.8;
+}
+
+.intro-guide strong,
+#hud strong {
+  color: #fff;
+  font-weight: 700;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 6px;
+  margin: 0 1px;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 0.9em;
+  text-align: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+}
+
+/* --- the Begin button --- */
+#begin {
+  flex-shrink: 0;
+  padding: 14px 72px;
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: clamp(24px, 2.8vw, 34px);
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;               /* balances the letter spacing so the word looks centered */
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(219, 232, 255, 0.06);
+  border: 2px solid var(--ice);
+  border-radius: 10px;
+  box-shadow: 0 0 22px rgba(170, 205, 255, 0.35), inset 0 0 14px rgba(170, 205, 255, 0.12);
+  text-shadow: 0 0 10px rgba(170, 205, 255, 0.8);
+  cursor: pointer;                   /* pointing hand: "this is clickable" */
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+#begin:hover {
+  background: rgba(219, 232, 255, 0.14);
+  box-shadow: 0 0 40px rgba(170, 205, 255, 0.6), inset 0 0 20px rgba(170, 205, 255, 0.22);
+  transform: scale(1.05);
+}
+
+#begin:active {
+  transform: scale(0.98);
+}
+
+/* a clear ring for keyboard users who Tab to the button */
+#begin:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 6px;
+}
+
+/* ------------------------------------------------------------
+   CONTROLS REMINDER (bottom left, while playing)
+   ------------------------------------------------------------ */
+#hud {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  padding: 12px 18px 12px 14px;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  color: var(--text-soft);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  pointer-events: none;              /* never blocks clicks on the sky */
+  opacity: 0;
+  transition: opacity var(--fade-time) ease;
+}
+
+#hud.shown {
+  opacity: 0.9;
+}
+
+/* ------------------------------------------------------------
+   PAUSE AND SOUND BUTTONS (top right, while playing)
+   ------------------------------------------------------------ */
+#controls {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  gap: 10px;
+  opacity: 0;
+  transition: opacity var(--fade-time) ease;
+}
+
+#controls.shown { opacity: 1; }
+
+#controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--panel-bg);
+  border: 1px solid rgba(219, 232, 255, 0.45);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+#controls button:hover {
+  background: rgba(219, 232, 255, 0.14);
+  border-color: var(--ice);
+}
+
+#controls button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+#controls button {
+  min-height: 44px;                  /* comfortable to tap */
+}
+
+#controls .icon {
+  min-width: 1em;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+}
+
+/* sound off: the button looks dimmer */
+#sound[aria-pressed="false"] { opacity: 0.6; }
+
+/* the big "PAUSED" word in the middle of the screen */
+#paused-label {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: clamp(40px, 7vw, 96px);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-transform: uppercase;
+  color: rgba(244, 248, 255, 0.85);
+  text-shadow: 0 0 24px var(--title-glow);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+#paused-label.shown { opacity: 1; }
+
+/* text only screen readers hear */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------
+   SMALL SCREENS AND REDUCED MOTION
+   ------------------------------------------------------------ */
+@media (max-width: 700px) {
+  .intro-guide { grid-template-columns: 1fr; gap: 16px; }
+  #intro { justify-content: flex-start; }
+}
+
+/* ------------------------------------------------------------
+   PHONES (about 390–430px wide)
+   ------------------------------------------------------------ */
+@media (max-width: 600px) {
+  /* title screen: a scrolling column with Begin always in reach */
+  #intro {
+    gap: 18px;
+    padding: max(28px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  }
+
+  /* the title stacks: THE GRAVITY / [of] / WORDS, big and centered */
+  .title {
+    flex-direction: column;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.02em;
+    font-size: 18vw;
+  }
+  .float { align-items: center; }
+  .the { margin: 0 0 0.15em; letter-spacing: 0.6em; text-indent: 0.6em; }
+  .rock { margin: 0.04em 0; font-size: 0.9em; }
+
+  .tagline {
+    margin-top: 1em;
+    font-size: 15px;
+    letter-spacing: 0.24em;
+    line-height: 1.7;
+  }
+
+  .intro-guide {
+    padding: 16px 18px 6px;
+    gap: 10px;
+    border-radius: 12px;
+  }
+  .intro-guide h2 { font-size: 19px; }
+  .intro-guide li { font-size: 18px; line-height: 1.3; margin-bottom: 8px; }
+  .intro-guide details { border-top: 1px solid var(--panel-border); padding-top: 12px; }
+  .intro-guide summary { min-height: 44px; }           /* easy to tap */
+  .intro-guide summary h2 { margin: 0; }
+
+  /* Begin sticks to the bottom of the screen while the instructions scroll behind it */
+  #begin {
+    position: sticky;
+    bottom: 0;
+    width: 100%;
+    max-width: 340px;
+    min-height: 60px;
+    padding: 14px 0;
+    font-size: 28px;
+    background: rgba(10, 14, 24, 0.92);
+    box-shadow: 0 0 22px rgba(170, 205, 255, 0.35), 0 -14px 28px rgba(1, 1, 3, 0.85);
+  }
+
+  /* in play: four square icon buttons, top right */
+  #controls {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+  #controls button {
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    font-size: 20px;
+  }
+  #controls .label {                 /* words hidden from sight, still read by screen readers */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* the controls reminder becomes a strip along the bottom */
+  #hud {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 10px 14px 10px 12px;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --fade-time: 0.4s; }
+  .float-a, .float-b { animation: none; }   /* the title stays still */
+  #begin, #begin:hover { transition: none; transform: none; }
 }
