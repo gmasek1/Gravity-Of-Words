@@ -2,14 +2,124 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gravity of Words</title>
+  <!-- viewport-fit=cover lets the sky reach under a phone's notch; style.css keeps text clear of it -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#010103">
+  <title>The Gravity of Words</title>
+
+  <!-- fonts: the Big Shoulders family throughout (title, in-game words, interface),
+       with its Inline style for the stars. Each family has its own link, so if one
+       name ever changes on Google Fonts, the others still load. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil:opsz,wght@10..72,100..900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,100..900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Inline:opsz,wght@10..72,100..900&display=swap">
+  <!-- older names of the same fonts, as a backup -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@100..900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Inline+Display:wght@100..900&display=swap">
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="c" aria-label="Gravity of Words: small words orbiting large words"></canvas>
+  <!-- the sky: everything that moves is drawn here by script.js.
+       tabindex="0" lets keyboard users Tab into it to choose and throw words. -->
+  <canvas id="c" tabindex="0"
+          aria-label="The sky. Press Tab to choose a word, arrow keys to throw it, Enter to add a word, Space to pause, M for sound."></canvas>
 
-  <p id="help">click empty space to add a word · drag a small word to throw it · R to restart</p>
+  <!-- darkens the edges of the screen; black holes rise out of this shadow -->
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- TITLE SCREEN: fades away when Begin is pressed, comes back with R or the restart button -->
+  <main id="intro">
+    <header class="intro-title">
+      <!-- screen readers hear "The Gravity of Words"; the pieces below are for the eyes -->
+      <h1 class="title" aria-label="The Gravity of Words">
+        <span class="float float-a" aria-hidden="true">
+          <span class="the">The</span>
+          <span class="big">Gravity</span>
+        </span>
+        <span class="rock" aria-hidden="true"><span class="rock-word">of</span></span>
+        <span class="float float-b" aria-hidden="true">
+          <span class="big">Words</span>
+        </span>
+      </h1>
+      <p class="tagline">Feel the weight of your memories</p>
+    </header>
+
+    <!-- .on-mouse text shows on computers, .on-touch text on phones and tablets -->
+    <section class="intro-guide" aria-label="Instructions">
+      <div class="guide-col">
+        <h2>How to play</h2>
+        <ul>
+          <li class="on-mouse"><strong>Drag</strong> a word and let go to <strong>throw</strong> it.</li>
+          <li class="on-touch"><strong>Touch and drag</strong> a word, then let go to <strong>throw</strong> it.</li>
+          <li class="on-mouse"><strong>Click</strong> empty space to add a new word.</li>
+          <li class="on-touch"><strong>Tap</strong> empty space to add a new word.</li>
+          <li><strong>Color words</strong> belong to no star. Throw one to the memory it matches.</li>
+          <li>Watch the edges: when a <strong>black hole</strong> appears, throw a word into it and watch it disappear.</li>
+          <li class="on-mouse">Press <kbd>R</kbd> at any time to return to this screen.</li>
+          <li class="on-touch">Tap <span class="inline-icon" aria-hidden="true">↺</span> at the top to return to this screen.</li>
+        </ul>
+      </div>
+      <!-- a <details> box can be opened and closed; script.js closes it on small screens -->
+      <details class="guide-col" id="how" open>
+        <summary><h2>How it works</h2></summary>
+        <ul>
+          <li>Every small word belongs to a star and a theme it came from.</li>
+          <li><strong>Other stars pull at only 12%</strong>, so they can bend a planet's path but can't steal it.</li>
+          <li>Each frame, the planet is nudged slightly toward a calm circular orbit around its home star.</li>
+          <li> A thrown planet gets about 1.5 seconds of freedom to slingshot (with a trail), then drifts back home over a few seconds.</li>
+          <li><strong>Strays are the exception.</strong> Words like <em>rain</em> have no theme, so another star can capture one that flies close.</li>
+        </ul>
+      </details>
+      <p class="keys on-mouse">
+        <strong>Keyboard:</strong>
+        <kbd>Tab</kbd> choose a word ·
+        <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> throw ·
+        <kbd>Enter</kbd> add a word ·
+        <kbd>Space</kbd> pause ·
+        <kbd>M</kbd> sound
+      </p>
+    </section>
+
+    <button id="begin" type="button">Begin</button>
+  </main>
+
+  <!-- PAUSE, SOUND, HELP, RESTART: top right while playing (icons only on phones) -->
+  <div id="controls" hidden>
+    <button id="pause" type="button" aria-pressed="false">
+      <span class="icon" aria-hidden="true">❚❚</span><span class="label">Pause</span>
+    </button>
+    <button id="sound" type="button" aria-pressed="true">
+      <span class="icon" aria-hidden="true">♪</span><span class="label">Sound on</span>
+    </button>
+    <button id="help" type="button" aria-expanded="true" aria-controls="hud">
+      <span class="icon" aria-hidden="true">?</span><span class="label">Help</span>
+    </button>
+    <button id="restart" type="button">
+      <span class="icon" aria-hidden="true">↺</span><span class="label">Restart</span>
+    </button>
+  </div>
+
+  <p id="paused-label" aria-hidden="true">Paused</p>
+
+  <!-- CONTROLS REMINDER: opened and closed with the ? button -->
+  <aside id="hud" aria-label="Controls" hidden>
+    <ul>
+      <li class="on-mouse"><strong>Drag</strong> a word to throw it</li>
+      <li class="on-touch"><strong>Drag</strong> a word and let go to throw it</li>
+      <li class="on-mouse"><strong>Click</strong> empty space to add a word</li>
+      <li class="on-touch"><strong>Tap</strong> empty space to add a word</li>
+      <li>Throw words into a <strong>black hole</strong></li>
+      <li class="on-touch"><strong>❚❚</strong> pause · <strong>♪</strong> sound · <strong>↺</strong> title screen</li>
+      <li class="on-mouse"><kbd>Tab</kbd> choose · <kbd>Arrows</kbd> throw · <kbd>Enter</kbd> add</li>
+      <li class="on-mouse"><kbd>Space</kbd> pause · <kbd>M</kbd> sound · <kbd>R</kbd> title screen</li>
+    </ul>
+  </aside>
+
+  <!-- read aloud by screen readers when something happens in the sky -->
+  <p id="announce" class="sr-only" aria-live="polite"></p>
 
   <script src="script.js"></script>
 </body>
